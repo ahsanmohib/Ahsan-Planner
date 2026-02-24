@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Ahsan Study Planner</title>
+    <style>
+        :root { --primary: #6366f1; --bg: #0f172a; --card: #1e293b; --accent: #f43f5e; }
+        body { font-family: sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; text-align: center; }
+        h1 { color: var(--primary); font-size: 2.2rem; margin-bottom: 10px; }
+        .box { background: var(--card); padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 20px; }
+        label { display: block; text-align: left; margin-left: 5%; font-size: 0.8rem; color: #94a3b8; }
+        input { width: 90%; padding: 12px; margin: 8px 0; border-radius: 10px; border: none; background: #334155; color: white; font-size: 16px; }
+        button { width: 95%; padding: 15px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .add-btn { background: var(--primary); color: white; }
+        .task-list { margin-top: 20px; }
+        .task { background: #334155; padding: 15px; border-radius: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+        
+        /* Lockout Screen */
+        #lockout { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 10000; flex-direction: column; justify-content: center; align-items: center; }
+        #lockout h2 { color: var(--accent); font-size: 3rem; margin: 0; }
+        .timer-circle { font-size: 4rem; font-weight: bold; margin: 20px; color: white; }
+    </style>
+</head>
+<body>
+
+    <h1>Ahsan Study Planner</h1>
+    
+    <div class="box">
+        <label>Subject & Topic</label>
+        <input type="text" id="taskName" placeholder="e.g. Physics - Gravity">
+        
+        <label>Alarm Time</label>
+        <input type="time" id="taskTime">
+        
+        <label>Lock Duration (Minutes)</label>
+        <input type="number" id="lockDuration" value="1" min="1" max="60">
+        
+        <button class="add-btn" onclick="addTask()">Set Study Session</button>
+    </div>
+
+    <div id="taskList" class="task-list"></div>
+
+    <div id="lockout">
+        <h2>LOCKDOWN</h2>
+        <p id="lockMsg" style="font-size: 1.2rem;"></p>
+        <div class="timer-circle" id="timer">00</div>
+        <p>Stay focused, Ahsan!</p>
+    </div>
+
+    <audio id="alarm" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" loop></audio>
+
+<script>
+    let tasks = JSON.parse(localStorage.getItem('ahsanTasks')) || [];
+
+    function addTask() {
+        const name = document.getElementById('taskName').value;
+        const time = document.getElementById('taskTime').value;
+        const duration = document.getElementById('lockDuration').value;
+        
+        if(!name || !time || !duration) return alert("Please fill all fields");
+        
+        tasks.push({ name, time, duration: parseInt(duration), done: false });
+        saveAndRender();
+        
+        // Reset inputs
+        document.getElementById('taskName').value = '';
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('ahsanTasks', JSON.stringify(tasks));
+        const list = document.getElementById('taskList');
+        list.innerHTML = tasks.map((t, i) => `
+            <div class="task">
+                <div>
+                    <b>${t.name}</b><br>
+                    <small>⏰ ${t.time} | 🔒 ${t.duration} min</small>
+                </div>
+                <button onclick="removeTask(${i})" style="width:auto; padding:8px; background:transparent; color:#f43f5e; border: 1px solid #f43f5e;">Delete</button>
+            </div>
+        `).join('');
+    }
+
+    function removeTask(i) { tasks.splice(i, 1); saveAndRender(); }
+
+    setInterval(() => {
+        const now = new Date();
+        const cur = now.getHours().toString().padStart(2,'0')+":"+now.getMinutes().toString().padStart(2,'0');
+        tasks.forEach(t => {
+            if(t.time === cur && !t.done) {
+                t.done = true;
+                triggerLock(t.name, t.duration);
+            }
+        });
+    }, 1000);
+
+    function triggerLock(name, minutes) {
+        const lock = document.getElementById('lockout');
+        const sound = document.getElementById('alarm');
+        const timerDisplay = document.getElementById('timer');
+        
+        document.getElementById('lockMsg').innerText = "Session: " + name;
+        lock.style.display = 'flex';
+        sound.play();
+
+        let totalSeconds = minutes * 60;
+        
+        const countdown = setInterval(() => {
+            let displayMins = Math.floor(totalSeconds / 60);
+            let displaySecs = totalSeconds % 60;
+            
+            timerDisplay.innerText = `${displayMins}:${displaySecs.toString().padStart(2, '0')}`;
+            
+            totalSeconds--;
+            
+            if(totalSeconds < 0) { 
+                clearInterval(countdown); 
+                lock.style.display = 'none'; 
+                sound.pause(); 
+                saveAndRender(); 
+            }
+        }, 1000);
+    }
+    saveAndRender();
+</script>
+</body>
+</html>
